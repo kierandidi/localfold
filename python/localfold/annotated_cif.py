@@ -149,7 +149,13 @@ class ModelRunner:
             self._predict(fold_input, output_dir, save_full_outputs=save_full_outputs)
 
     def _predict(self, fold_input: Input, output_dir: str | Path, *, save_full_outputs: bool = True) -> None:
+        from alphafold3.data.featurisation import validate_fold_input
         from alphafold3.model.pipeline.model_features import check_constraints_supported
+        fold_input, dropped = fold_input.expand_crosslinks()
+        if dropped:
+            import logging
+            logging.warning("Dropped overlapping crosslinks: %s", dropped)
+        validate_fold_input(fold_input)
         check_constraints_supported(fold_input, model_registry.get(self.model))
         if any(code == "MSE" for chain in fold_input.protein_chains for code, _ in chain.ptms):
             raise ValueError("Native MSE-as-modification support is not qualified; use the JAX runner")
@@ -168,11 +174,12 @@ class ModelRunner:
         # Use the native port's public JSON bond policy. No private topology
         # switch or new bond/atom projection is introduced by this bridge.
         payload["sequences"] = [chain.to_dict() for chain in fold_input.chains]
-        for entry in payload["sequences"]:
+        for entry, chain in zip(payload["sequences"], fold_input.chains, strict=True):
             protein = entry.get("protein")
-            if protein and protein["id"] in fold_input.coordinate_template_chains:
-                for template in protein["templates"]:
-                    template["coordinateTarget"] = True
+            if protein:
+                for template, original in zip(protein["templates"], chain.templates, strict=True):
+                    if original.coordinate_target:
+                        template["coordinateTarget"] = True
         if fold_input.residue_numbering:
             payload["residueNumbering"] = fold_input.residue_numbering
         if fold_input.model_residue_numbering:
@@ -271,14 +278,26 @@ class ModelRunner:
         if not save_full_outputs:
             (output / f"{fold_input.name}_confidences.json").unlink()
 
-    def fold(self, cif: str | Path, output_dir: str | Path, *, seed: int = 1,
-             save_full_outputs: bool = True, max_template_date: date = date(2021, 9, 30)) -> None:
-        """Translate an annotated CIF once, then predict through the native backend."""
+    def fold(self, cif: str | Path, output_dir: str | Path, *, seed: int | None = None,
+             save_full_outputs: bool = True, max_template_date: date = date(2021, 9, 30),
+             data_pipeline_config=None) -> None:
+        """Fold a JSON or CIF request, optionally resolving requested searches first."""
         output = Path(output_dir).resolve()
         output.mkdir(parents=True, exist_ok=True)
-        self.predict(annotated_cif_to_input(cif, model=self.model, rng_seeds=(seed,),
-                     prepared_path=output / "prepared_input.cif", max_template_date=max_template_date),
-                     output, save_full_outputs=save_full_outputs)
+        source = Path(cif)
+        if source.suffix.lower() == '.json':
+            fold_input = Input.from_json(source.read_text(), json_path=source)
+            if seed is not None:
+                import dataclasses
+                fold_input = dataclasses.replace(fold_input, rng_seeds=(seed,))
+        else:
+            fold_input = annotated_cif_to_input(source, model=self.model,
+                rng_seeds=(seed,) if seed is not None else None,
+                prepared_path=output / "prepared_input.cif", max_template_date=max_template_date)
+        if data_pipeline_config is not None:
+            from alphafold3.data.pipeline import DataPipeline
+            fold_input = DataPipeline(data_pipeline_config).process(fold_input)
+        self.predict(fold_input, output, save_full_outputs=save_full_outputs)
 
     def close(self) -> None:
         """Release the resident GPU process and its private request directory."""

@@ -40,7 +40,7 @@ def serve():
 def fold():
     """Parse without importing optional dependencies, including for --help."""
     import argparse
-    parser = argparse.ArgumentParser(prog="localfold fold", description="Fold an annotated CIF using a resident CUDA model")
+    parser = argparse.ArgumentParser(prog="localfold fold", description="Fold a JSON or annotated CIF request using a resident CUDA model")
     parser.add_argument("input")
     parser.add_argument("output")
     parser.add_argument("--model", required=True)
@@ -50,7 +50,7 @@ def fold():
     parser.add_argument("--featurise-dir")
     parser.add_argument("--esmc-dir")
     parser.add_argument("--esm-dir")
-    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--seed", type=int, help="Override the request's seed")
     parser.add_argument("--num-recycles", type=int)
     parser.add_argument("--num-sampling-steps", type=int)
     parser.add_argument("--compact", action="store_true")

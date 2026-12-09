@@ -20,6 +20,28 @@ def test_fold_template_cutoff(tmp_path, monkeypatch, cutoff):
     assert calls[0]['max_template_date'] == (cutoff or date(2021, 9, 30))
 
 
+@pytest.mark.parametrize('seed', [None, 17])
+def test_fold_json_preserves_request_and_seed(tmp_path, monkeypatch, seed):
+    runner = bridge.ModelRunner.__new__(bridge.ModelRunner)
+    runner.model = 'alphafold3'
+    inp = Input(name='json_request', rng_seeds=(9,), chains=[ProteinChain(id='A', sequence='AKAAK', ptms=(),
+        unpaired_msa='>query\nAKAAK\n>hit\nAGAAK\n', paired_msa='', templates=())])
+    path = tmp_path / 'job.json'
+    path.write_text(inp.to_json())
+    calls = []
+    monkeypatch.setattr(runner, 'predict', lambda value, *_a, **_kw: calls.append(value))
+    runner.fold(path, tmp_path / 'out', seed=seed)
+    assert calls[0].rng_seeds == ((17,) if seed else (9,))
+    assert calls[0].protein_chains[0].unpaired_msa == inp.protein_chains[0].unpaired_msa
+
+
+def test_pending_search_refused_before_native_export(tmp_path):
+    runner = bridge.ModelRunner.__new__(bridge.ModelRunner)
+    inp = Input(name='search', rng_seeds=(9,), chains=[ProteinChain(id='A', sequence='AKAAK', ptms=())])
+    with pytest.raises(ValueError, match='missing unpaired MSA'):
+        runner._predict(inp, tmp_path)
+
+
 @pytest.mark.parametrize('model,port,companion', [
     ('af3', 'af3', None), ('chai1', 'af3', 'esm2'),
     ('esmfold2_1', 'ef2', 'esmc'), ('esmfold2_lm600m', 'ef2', 'esmc_600m'),

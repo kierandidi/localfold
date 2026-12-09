@@ -113,6 +113,20 @@ with ModelRunner('alphafold3', '/weights/af3', ccd='/data/components.cif') as ru
     runner.fold('input.cif', 'output', seed=1)
 ```
 
+`fold()` also accepts ordinary `.json` requests and sequence-only JSON-mode
+CIFs. Omitting `seed` preserves the request's seed; `--seed` overrides it.
+Structural CIFs can supply paired/unpaired MSAs, direct template CIFs with
+query/template mappings, contact/pocket constraints and named crosslinkers
+through the shared `folding_input` controls category. Coordinate targets can
+coexist with external templates: only coordinate targets receive the native
+`coordinateTarget` marker.
+
+For explicit search requests (`null` MSA/template fields), pass
+`data_pipeline_config` to `runner.fold()` or run the shared JAX data pipeline
+before `runner.predict()`. The CLI expects searches to be resolved already.
+Pending searches are refused before native featurization. Named crosslinks
+are expanded before prediction while preserving authored numbering.
+
 The adapter uses the native model's existing JSON featurization and bond
 policies. It does not introduce `_bondsAreTopology`, new leaving-atom rules, or
 new polymer-link features. Annotated bonds are passed as explicit native JSON
@@ -139,3 +153,9 @@ CPU bridge tests (with the optional dependency installed):
 PYTHONPATH=python python -m pytest python/tests
 python3 tools/check-python-portability.py
 ```
+
+To include the ten-family real native conditioning export comparison, set
+`LOCALFOLD_TEST_FEATURISERS` to a directory containing `af3-featurise` and
+`LOCALFOLD_TEST_CCD` to `components.cif` when running pytest. This compares
+MSA, template and supported restraint tensors from equivalent JSON/CIF inputs;
+it does not substitute for GPU inference qualification.
