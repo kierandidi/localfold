@@ -180,8 +180,9 @@ class ModelRunner:
         data.mkdir()
         source = data / "job.json"
         payload = json.loads(fold_input.to_json())
-        # Use the native port's public JSON bond policy. No private topology
-        # switch or new bond/atom projection is introduced by this bridge.
+        # Structural CIF bonds describe topology, including links to atomized residues.
+        if fold_input.bonds_are_topology:
+            payload["_bondsAreTopology"] = True
         payload["sequences"] = [chain.to_dict() for chain in fold_input.chains]
         for entry, chain in zip(payload["sequences"], fold_input.chains, strict=True):
             protein = entry.get("protein")

@@ -118,6 +118,10 @@ def test_native_json_cif_conditioning(tmp_path, model):
     for label, inp in [('json', ordinary), ('cif', annotated)]:
         with pytest.raises(StopBeforeGPU):
             runner.predict(inp, tmp_path / label)
+        payload = json.loads((tmp_path / label / 'native_input/job.json').read_text())
+        assert payload.get('_bondsAreTopology', False) is (label == 'cif')
+        if inp.bonds_are_topology:
+            assert payload['bondedAtomOrders'] == list(inp.bonded_atom_orders)
     a, b = [_entries(tmp_path / label / 'native_input') for label in ('json', 'cif')]
     keys = [k for k in a if any(word in k.lower() for word in ('msa', 'template', 'profile', 'deletion',
                                                              'contact', 'pocket', 'distancerestraint'))]

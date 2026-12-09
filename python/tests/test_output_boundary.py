@@ -74,7 +74,7 @@ def test_native_output_publication(tmp_path, monkeypatch, model, port, full_outp
         runner.predict(inp, output, save_full_outputs=False)
 
     payload = json.loads((output / 'native_input/job.json').read_text())
-    assert '_bondsAreTopology' not in payload
+    assert payload.get('_bondsAreTopology', False) is topology
     if port != 'af2':
         assert payload['bondedAtomPairs'] == [[['X', 1, 'N'], ['Y', 1, 'C']]]
         assert payload['bondedAtomOrders'] == ['doub']
