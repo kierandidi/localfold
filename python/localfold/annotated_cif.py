@@ -161,6 +161,15 @@ class ModelRunner:
             raise ValueError("Native MSE-as-modification support is not qualified; use the JAX runner")
         if self.esm and any(chain.unpaired_msa or chain.paired_msa for chain in fold_input.protein_chains):
             raise ValueError("Native ESMFold2 does not support a job's supplied MSA")
+        if self.model in {"af2_ptm", "af2_multimer"}:
+            for chain in fold_input.protein_chains:
+                if len(chain.templates) > 1:
+                    raise ValueError(
+                        f"Native AlphaFold 2 supports at most one template per chain; "
+                        f"chain {chain.id} has {len(chain.templates)}. Coordinate targets "
+                        "and external templates count toward the same limit; select one "
+                        "or use the JAX runner."
+                    )
         if any(kind != "covale" for kind in fold_input.bonded_atom_types or ()):
             raise ValueError("CUDA does not yet distinguish coordination from covalent bonds")
         if len(fold_input.rng_seeds) != 1:

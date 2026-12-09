@@ -119,7 +119,10 @@ Structural CIFs can supply paired/unpaired MSAs, direct template CIFs with
 query/template mappings, contact/pocket constraints and named crosslinkers
 through the shared `folding_input` controls category. Coordinate targets can
 coexist with external templates: only coordinate targets receive the native
-`coordinateTarget` marker.
+`coordinateTarget` marker. Native AF2 supports at most one template per chain,
+including coordinate targets and external hits together. Requests exceeding
+that limit are refused before native export for both JSON and CIF; select one
+template or use the JAX runner. AF3-family ports support mixed templates.
 
 For explicit search requests (`null` MSA/template fields), pass
 `data_pipeline_config` to `runner.fold()` or run the shared JAX data pipeline
