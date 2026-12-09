@@ -80,3 +80,62 @@ The guides for each family - inputs, options, outputs, intermediate results with
 repository: [cuda/af3](https://github.com/sokrypton/localfold/tree/main/cuda/af3),
 [cuda/af2](https://github.com/sokrypton/localfold/tree/main/cuda/af2),
 [cuda/ef2](https://github.com/sokrypton/localfold/tree/main/cuda/ef2).
+
+## Annotated CIF inputs (development API)
+
+`localfold fold` and `localfold.annotated_cif.ModelRunner` reuse the binaries in
+this wheel. There is no second native package and no CUDA 12 dependency: Linux
+continues to use LocalFold's CUDA 13 build and cuBLAS 13. The existing commands
+retain their Python 3.8 requirement; this optional adapter needs Python 3.12+.
+
+The shared annotated-CIF API is currently in
+[colabfold-jax #26](https://github.com/sokrypton/colabfold-jax/pull/26), not a
+released dependency. Until that API is released, install its reviewed source
+revision explicitly in the same environment (and record that revision):
+
+```sh
+pip install 'alphafold3-colabfold[annotated-cif] @ git+https://github.com/kierandidi/colabfold-jax.git@feat/annotated-cif'
+pip install ./python
+localfold fold input.cif output --model alphafold3 --model-dir /weights/af3 --ccd /data/components.cif
+```
+
+This checkout pins the accepted native CIF-output changes. An older installed
+wheel's binaries must not be substituted for them. Build with the existing
+`python/build_wheel.sh` CUDA 13 workflow; no package release is part of this PR.
+A released minimum version for the JAX dependency must be set before release.
+
+For repeated inputs, keep the native process and weights resident:
+
+```python
+from localfold.annotated_cif import ModelRunner
+
+with ModelRunner('alphafold3', '/weights/af3', ccd='/data/components.cif') as runner:
+    runner.fold('input.cif', 'output', seed=1)
+```
+
+The adapter uses the native model's existing JSON featurization and bond
+policies. It does not introduce `_bondsAreTopology`, new leaving-atom rules, or
+new polymer-link features. Annotated bonds are passed as explicit native JSON
+bonds; the JAX adapter's topology-to-restraint projection is not applied here.
+Consequently, this is not a claim of identical conditioning across engines.
+Emitted output bonds can retain authored metadata; absent bonds are not added.
+
+Coordinate templates on models without a template encoder are refused. The
+accepted native refusals for MSE-as-modification and ESMFold2 job MSAs remain.
+Coordination bonds and more than one seed per native job are also refused.
+Native GPU accuracy for this integration still needs qualification. The initial
+entrypoint is Linux CUDA only; the Metal port has not been qualified for it.
+
+`bin_dir` / `LOCALFOLD_BIN_DIR` and `featurise_dir` /
+`LOCALFOLD_FEATURISE_DIR` support a built source checkout. By default, each
+runner creates private featurizer symlinks to the wheel's existing `cf-fetch`,
+so concurrent runners do not mutate a shared aliases directory. CCD data is
+supplied explicitly with `ccd` / `--ccd`, `LOCALFOLD_CCD`, or
+`LIBCIFPP_DATA_DIR/components.cif`.
+
+CPU bridge tests (with the optional dependency installed):
+
+```sh
+PYTHONPATH=python python -m pytest python/tests
+python3 tools/check-python-portability.py
+```

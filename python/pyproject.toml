@@ -18,6 +18,11 @@ authors = [{ name = "Sergey Ovchinnikov" }]
 # (the Metal binaries link only the system's frameworks)
 dependencies = ['nvidia-cublas>=13,<14; sys_platform == "linux"']
 
+# PR #26's API is not released yet; source-install instructions are in README.md.
+# No second native runtime or CUDA 12 dependency is added.
+[project.optional-dependencies]
+annotated = ['alphafold3-colabfold[annotated-cif]; python_version >= "3.12"']
+
 [project.urls]
 Homepage = "https://localfold.org"
 Source = "https://github.com/sokrypton/localfold"
